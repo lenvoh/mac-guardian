@@ -1,6 +1,6 @@
 # Mac 守护精灵（MacGuardian）
 
-![Mac 守护精灵使用说明](docs/overview.png)
+![Mac 守护精灵使用说明](docs/overview.png?v=2)
 
 如果你的 Mac Mini 常年开着、用 HDMI 连着电视或显示器，可能会遇到这两种烦人的小毛病：
 
