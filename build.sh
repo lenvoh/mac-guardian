@@ -7,17 +7,24 @@ ROOT="$PWD"
 APP="$ROOT/dist/Mac 守护精灵.app"
 BIN="$APP/Contents/MacOS/MacGuardian"
 
-mkdir -p "$ROOT/dist" "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$ROOT/dist" "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/.build/obj"
 
 SOURCES=()
 for f in "$ROOT"/Sources/*.swift "$ROOT"/Sources/*/*.swift; do
   SOURCES+=("$f")
 done
 
-/usr/bin/swiftc -O -swift-version 5 \
-  -framework AppKit -framework SwiftUI -framework Combine \
-  -framework CoreAudio -framework CoreGraphics -framework ServiceManagement \
-  -o "$BIN" "${SOURCES[@]}"
+# Universal binary (Apple Silicon + Intel), minimum macOS 14.
+SLICES=()
+for arch in arm64 x86_64; do
+  out="$ROOT/.build/obj/MacGuardian-$arch"
+  /usr/bin/swiftc -target "${arch}-apple-macos14.0" -O -swift-version 5 \
+    -framework AppKit -framework SwiftUI -framework Combine \
+    -framework CoreAudio -framework CoreGraphics -framework ServiceManagement \
+    -o "$out" "${SOURCES[@]}"
+  SLICES+=("$out")
+done
+/usr/bin/lipo -create "${SLICES[@]}" -output "$BIN"
 
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
