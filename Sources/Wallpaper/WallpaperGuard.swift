@@ -27,22 +27,39 @@ func readLastDisplayOnEvent() -> String {
     return last
 }
 
-func killWindowManager() -> (Int32, String) {
+/// Runs a command and returns `(exit code, trimmed stderr)`.
+///
+/// The stderr pipe MUST be bound to the process before `run()`. An unbound
+/// `Pipe` keeps its write end open in this process, so reading the pipe to EOF
+/// would block forever — leaving the recovery spinner stuck in the UI.
+func runCommand(_ executable: String, _ arguments: [String], timeout: TimeInterval = 5) -> (Int32, String) {
     let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
-    process.arguments = ["WindowManager"]
+    process.executableURL = URL(fileURLWithPath: executable)
+    process.arguments = arguments
     let errPipe = Pipe()
+    process.standardError = errPipe
     process.standardOutput = Pipe()
+    let exited = DispatchSemaphore(value: 0)
+    process.terminationHandler = { _ in exited.signal() }
     do {
         try process.run()
     } catch {
         return (127, error.localizedDescription)
+    }
+    if exited.wait(timeout: .now() + timeout) == .timedOut {
+        process.terminate()
+        _ = exited.wait(timeout: .now() + 1)
+        return (124, "命令执行超时（\(Int(timeout)) 秒）")
     }
     let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
     let err = String(data: errData, encoding: .utf8)?
         .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     return (process.terminationStatus, err)
+}
+
+func killWindowManager() -> (Int32, String) {
+    runCommand("/usr/bin/killall", ["WindowManager"])
 }
 
 /// Keeps the wallpaper-wake workaround alive inside the menu bar app.

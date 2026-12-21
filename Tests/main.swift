@@ -342,6 +342,14 @@ test("wallpaper guard: unlock candidate confirms new event then kills after sett
     checkEqual(kills.count, 1, "duplicate event must not trigger a second recovery")
 }
 
+test("wallpaper command: captures stderr and returns promptly") {
+    let started = Date()
+    let (rc, err) = runCommand("/bin/sh", ["-c", "echo boom >&2; exit 3"])
+    checkEqual(rc, 3, "exit code is passed through")
+    checkEqual(err, "boom", "stderr is captured")
+    check(Date().timeIntervalSince(started) < 2, "must not block on the stderr pipe")
+}
+
 test("wallpaper guard: historical event confirms but never kills") {
     let reads = LockedCounter()
     let kills = LockedCounter()
